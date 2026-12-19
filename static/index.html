@@ -1,34 +1,649 @@
+
 <!doctype html>
 <html lang="ru">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101522"><link rel="manifest" href="/manifest.webmanifest">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101522">
+<link rel="manifest" href="/manifest.webmanifest">
 <title>BF Values</title>
+
 <style>
-:root{--bg:#0d1220;--panel:#171f31;--card:#202b42;--line:#2c3952;--text:#f4f5ff;--muted:#aab6ce;--accent:#a77bff;--green:#49d6a0;--red:#ff7185}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#20213d 0,#0d1220 55%);color:var(--text);font:15px/1.45 system-ui,Segoe UI,sans-serif;min-height:100vh}.app{max-width:1440px;margin:auto;padding:24px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}.brand{font-size:27px;font-weight:850;letter-spacing:.4px}.brand span{color:var(--accent)}.sub{color:var(--muted);font-size:13px}.btn,.tab,.filter{border:1px solid var(--line);background:#202a40;color:var(--text);padding:11px 16px;border-radius:16px;cursor:pointer;font-weight:650}.btn.primary,.tab.active,.filter.active{background:var(--accent);border-color:var(--accent);color:#171126}.btn:disabled{opacity:.5;cursor:wait}.layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px}.side,.main,.tradebox{background:#151d2e;border:1px solid var(--line);border-radius:24px;padding:18px}.side h3{margin:4px 8px 14px}.nav{display:grid;gap:8px}.tab{text-align:left;background:transparent}.mainhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}.mainhead h2{margin:0;font-size:23px}.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.filter{padding:8px 13px;border-radius:999px;font-size:13px}.search{width:100%;padding:14px 16px;border-radius:15px;border:1px solid var(--line);background:#0f1727;color:white;font-size:15px;margin-bottom:16px;outline:none}.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.item{background:linear-gradient(145deg,#222e47,#192338);border:1px solid #2d3b57;border-radius:19px;padding:14px;min-width:0}.itemtop{display:flex;gap:12px;align-items:center}.pic{width:62px;height:62px;flex:none;border-radius:15px;background:#111a2a;object-fit:contain}.name{font-weight:800;font-size:16px;overflow-wrap:anywhere}.rarity{color:var(--muted);font-size:12px}.value{font-size:22px;font-weight:850;margin:12px 0 2px}.meta{display:flex;flex-wrap:wrap;gap:7px;color:var(--muted);font-size:12px}.chip{background:#111a2a;border-radius:999px;padding:4px 8px}.trend{color:var(--green)}.empty{color:var(--muted);padding:30px;text-align:center}.tradegrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.tradebox h3{margin-top:0}.pickrow{display:flex;gap:8px;margin:8px 0}.pickrow select{min-width:0;flex:1;background:#0f1727;color:white;border:1px solid var(--line);border-radius:12px;padding:10px}.pickrow button{padding:9px 12px}.tradeitem{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);gap:8px}.total{font-weight:850;margin-top:12px}.tips{margin-top:16px;background:#171f31;border:1px solid var(--line);border-radius:18px;padding:15px;color:var(--muted)}.status{color:var(--muted);font-size:13px}.mobilebar{display:none}.hidden{display:none!important}
-@media(max-width:900px){.app{padding:14px 12px 90px}.layout{display:block}.side{display:none}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.main{padding:14px;border-radius:20px}.top{margin-bottom:14px}.brand{font-size:23px}.tradegrid{grid-template-columns:1fr}.mobilebar{display:flex;position:fixed;z-index:5;bottom:0;left:0;right:0;padding:9px 10px calc(9px + env(safe-area-inset-bottom));background:#111827ed;backdrop-filter:blur(16px);border-top:1px solid var(--line);justify-content:space-around}.mobilebar button{border:0;background:transparent;color:var(--muted);font-size:12px;padding:8px 12px}.mobilebar button.active{color:#c8aaff}.mainhead h2{font-size:20px}.btn{padding:10px 12px}.pic{width:54px;height:54px}.value{font-size:20px}}
-@media(max-width:430px){.cards{grid-template-columns:1fr}.item{padding:13px}.top .sub{max-width:180px}.filters{gap:6px}.filter{padding:7px 10px}}
-</style></head>
-<body><div class="app">
-<header class="top"><div><div class="brand">BF <span>VALUES</span></div><div class="sub">Trading Assistant · Blox Fruits Values</div></div><button class="btn primary" id="refresh">↻ Обновить цены</button></header>
-<div class="layout"><aside class="side"><h3>Разделы</h3><div class="nav"><button class="tab active" data-view="values">◈ Ценности</button><button class="tab" data-view="trades">⇄ Трейды</button></div><div class="tips"><b>Источник данных</b><br><span class="sub">bloxfruitsvalues.com</span></div></aside>
-<main class="main"><section id="valuesView"><div class="mainhead"><h2>Ценности предметов</h2><span class="status" id="status">Загрузка…</span></div><div class="filters" id="filters"></div><input class="search" id="search" placeholder="Поиск фрукта или предмета…"><div class="cards" id="cards"></div></section>
-<section id="tradesView" class="hidden"><div class="mainhead"><h2>Калькулятор трейдов</h2><button class="btn" id="clear">Очистить</button></div><div class="tradegrid"><div class="tradebox"><h3>Ты отдаёшь</h3><div class="pickrow"><select id="giveSelect"></select><button class="btn primary" id="addGive">Добавить</button></div><div id="giveList"></div><div class="total" id="giveTotal">Итого: 0</div></div><div class="tradebox"><h3>Ты получаешь</h3><div class="pickrow"><select id="getSelect"></select><button class="btn primary" id="addGet">Добавить</button></div><div id="getList"></div><div class="total" id="getTotal">Итого: 0</div></div></div><div class="tips" id="tradeResult">Добавь предметы с обеих сторон, чтобы сравнить стоимость.</div></section></main></div>
+:root{
+--bg:#0d1220;--panel:#171f31;--card:#202b42;
+--line:#2c3952;--text:#f4f5ff;--muted:#aab6ce;
+--accent:#a77bff;--green:#49d6a0;--red:#ff7185
+}
+*{box-sizing:border-box}
+body{
+margin:0;
+background:radial-gradient(ellipse at top,#20213d 0,#0d1220 55%);
+color:var(--text);
+font:15px/1.45 system-ui,Segoe UI,sans-serif;
+min-height:100vh
+}
+.app{max-width:1440px;margin:auto;padding:24px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}
+.brand{font-size:27px;font-weight:850;letter-spacing:.4px}
+.brand span{color:var(--accent)}
+.sub{color:var(--muted);font-size:13px}
+.btn,.tab,.filter{
+border:1px solid var(--line);background:#202a40;color:var(--text);
+padding:11px 16px;border-radius:16px;cursor:pointer;font-weight:650
+}
+.btn.primary,.tab.active,.filter.active{
+background:var(--accent);border-color:var(--accent);color:#171126
+}
+.btn:disabled{opacity:.5;cursor:wait}
+.layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px}
+.side,.main,.tradebox{
+background:#151d2e;border:1px solid var(--line);
+border-radius:24px;padding:18px
+}
+.side h3{margin:4px 8px 14px}
+.nav{display:grid;gap:8px}
+.tab{text-align:left;background:transparent}
+.mainhead{
+display:flex;justify-content:space-between;align-items:center;
+gap:12px;margin-bottom:16px
+}
+.mainhead h2{margin:0;font-size:23px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.filter{padding:8px 13px;border-radius:999px;font-size:13px}
+.search{
+width:100%;padding:14px 16px;border-radius:15px;
+border:1px solid var(--line);background:#0f1727;
+color:white;font-size:15px;margin-bottom:16px;outline:none
+}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.item{
+background:linear-gradient(145deg,#222e47,#192338);
+border:1px solid #2d3b57;border-radius:19px;
+padding:14px;min-width:0
+}
+.itemtop{display:flex;gap:12px;align-items:center}
+.pic{
+width:62px;height:62px;flex:none;border-radius:15px;
+background:#111a2a;object-fit:contain
+}
+.name{font-weight:800;font-size:16px;overflow-wrap:anywhere}
+.rarity{color:var(--muted);font-size:12px}
+.value{font-size:22px;font-weight:850;margin:12px 0 2px}
+.meta{display:flex;flex-wrap:wrap;gap:7px;color:var(--muted);font-size:12px}
+.chip{background:#111a2a;border-radius:999px;padding:4px 8px}
+.trend{color:var(--green)}
+.empty{color:var(--muted);padding:30px;text-align:center}
+.tradegrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.tradebox h3{margin-top:0}
+.pickrow{display:flex;gap:8px;margin:8px 0}
+.pickrow select{
+min-width:0;flex:1;background:#0f1727;color:white;
+border:1px solid var(--line);border-radius:12px;padding:10px
+}
+.pickrow button{padding:9px 12px}
+.tradeitem{
+display:flex;justify-content:space-between;padding:8px 0;
+border-bottom:1px solid var(--line);gap:8px
+}
+.total{font-weight:850;margin-top:12px}
+.tips{
+margin-top:16px;background:#171f31;border:1px solid var(--line);
+border-radius:18px;padding:15px;color:var(--muted)
+}
+.status{color:var(--muted);font-size:13px}
+.mobilebar{display:none}
+.hidden{display:none!important}
+
+/* LOADING SCREEN */
+.loader{
+position:fixed;inset:0;z-index:1000;
+display:flex;align-items:center;justify-content:center;
+padding:20px;background:rgba(8,12,24,.97);
+backdrop-filter:blur(18px);
+opacity:1;visibility:visible;
+transition:opacity .45s ease,visibility .45s ease
+}
+.loader.hide{opacity:0;visibility:hidden;pointer-events:none}
+.loaderbox{
+width:min(430px,100%);padding:30px 25px;
+border:1px solid #35415f;border-radius:27px;
+background:linear-gradient(145deg,#1b2540,#111a2b);
+box-shadow:0 20px 80px #0008;text-align:center
+}
+.loaderlogo{font-size:34px;font-weight:950;letter-spacing:1px}
+.loaderlogo span{color:var(--accent)}
+.loadingsub{color:var(--muted);font-size:13px;margin-top:2px}
+.loaderorb{
+width:65px;height:65px;margin:27px auto 18px;
+border-radius:50%;
+border:4px solid #34304e;
+border-top-color:var(--accent);
+border-right-color:var(--green);
+animation:spin 1s linear infinite
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loadstage{
+font-size:14px;font-weight:650;
+min-height:42px;display:flex;align-items:center;justify-content:center
+}
+.progressline{
+height:12px;background:#0c1424;border-radius:20px;
+overflow:hidden;margin:17px 0 10px;
+border:1px solid #303c58
+}
+.progressfill{
+height:100%;width:0%;
+border-radius:20px;
+background:linear-gradient(90deg,#9565f5,#b58aff,#49d6a0);
+transition:width .35s ease
+}
+.progressinfo{
+display:flex;justify-content:space-between;
+color:var(--muted);font-size:13px
+}
+.loadingnote{font-size:12px;color:#8190ad;margin-top:19px}
+.loadererror{color:var(--red);font-size:13px;margin-top:12px}
+.loader.retry .loaderorb{animation:none;border-color:var(--red)}
+
+@media(max-width:900px){
+.app{padding:14px 12px 90px}
+.layout{display:block}
+.side{display:none}
+.cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+.main{padding:14px;border-radius:20px}
+.top{margin-bottom:14px}
+.brand{font-size:23px}
+.tradegrid{grid-template-columns:1fr}
+.mobilebar{
+display:flex;position:fixed;z-index:5;bottom:0;left:0;right:0;
+padding:9px 10px calc(9px + env(safe-area-inset-bottom));
+background:#111827ed;backdrop-filter:blur(16px);
+border-top:1px solid var(--line);justify-content:space-around
+}
+.mobilebar button{
+border:0;background:transparent;color:var(--muted);
+font-size:12px;padding:8px 12px
+}
+.mobilebar button.active{color:#c8aaff}
+.mainhead h2{font-size:20px}
+.btn{padding:10px 12px}
+.pic{width:54px;height:54px}
+.value{font-size:20px}
+}
+@media(max-width:430px){
+.cards{grid-template-columns:1fr}
+.item{padding:13px}
+.top .sub{max-width:180px}
+.filters{gap:6px}
+.filter{padding:7px 10px}
+.loaderbox{padding:25px 19px}
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOADING OVERLAY -->
+<div class="loader" id="loader">
+  <div class="loaderbox" id="loaderbox">
+    <div class="loaderlogo">BF <span>VALUES</span></div>
+    <div class="loadingsub">Trading Assistant · Blox Fruits</div>
+    <div class="loaderorb"></div>
+    <div class="loadstage" id="loadstage">Подключаемся к серверу...</div>
+    <div class="progressline">
+      <div class="progressfill" id="progressfill"></div>
+    </div>
+    <div class="progressinfo">
+      <span id="loadpercent">0%</span>
+      <span id="loadseconds">0.0 сек</span>
+    </div>
+    <div class="loadingnote" id="loadingnote">
+      Получаем данные. Пожалуйста, подожди.
+    </div>
+    <div class="loadererror" id="loadererror"></div>
+  </div>
+</div>
+
+<div class="app">
+<header class="top">
+  <div>
+    <div class="brand">BF <span>VALUES</span></div>
+    <div class="sub">Trading Assistant · Blox Fruits Values</div>
+  </div>
+  <button class="btn primary" id="refresh">↻ Обновить цены</button>
+</header>
+
+<div class="layout">
+<aside class="side">
+  <h3>Разделы</h3>
+  <div class="nav">
+    <button class="tab active" data-view="values">◈ Ценности</button>
+    <button class="tab" data-view="trades">⇄ Трейды</button>
+  </div>
+  <div class="tips">
+    <b>Источник данных</b><br>
+    <span class="sub">bloxfruitsvalues.com</span>
+  </div>
+</aside>
+
+<main class="main">
+<section id="valuesView">
+  <div class="mainhead">
+    <h2>Ценности предметов</h2>
+    <span class="status" id="status">Загрузка…</span>
+  </div>
+  <div class="filters" id="filters"></div>
+  <input class="search" id="search" placeholder="Поиск фрукта или предмета…">
+  <div class="cards" id="cards"></div>
+</section>
+
+<section id="tradesView" class="hidden">
+  <div class="mainhead">
+    <h2>Калькулятор трейдов</h2>
+    <button class="btn" id="clear">Очистить</button>
+  </div>
+  <div class="tradegrid">
+    <div class="tradebox">
+      <h3>Ты отдаёшь</h3>
+      <div class="pickrow">
+        <select id="giveSelect"></select>
+        <button class="btn primary" id="addGive">Добавить</button>
+      </div>
+      <div id="giveList"></div>
+      <div class="total" id="giveTotal">Итого: 0</div>
+    </div>
+    <div class="tradebox">
+      <h3>Ты получаешь</h3>
+      <div class="pickrow">
+        <select id="getSelect"></select>
+        <button class="btn primary" id="addGet">Добавить</button>
+      </div>
+      <div id="getList"></div>
+      <div class="total" id="getTotal">Итого: 0</div>
+    </div>
+  </div>
+  <div class="tips" id="tradeResult">
+    Добавь предметы с обеих сторон, чтобы сравнить стоимость.
+  </div>
+</section>
+</main>
+</div>
+
 <div class="tips" id="tip">Совет появится после загрузки предметов.</div>
-</div><nav class="mobilebar"><button class="active" data-view="values">◈ Ценности</button><button data-view="trades">⇄ Трейды</button></nav>
+</div>
+
+<nav class="mobilebar">
+  <button class="active" data-view="values">◈ Ценности</button>
+  <button data-view="trades">⇄ Трейды</button>
+</nav>
+
 <script>
-const categories=['Все','Фрукты','Пермы','Скины','Мутации','Геймпассы'];let allItems=[],activeCategory='Все',give=[],get=[];
-const tips=["ТРЕЙД: сравнивай не только Value, но и Demand — дорогой предмет может быть сложнее обменять.", "ТРЕЙД: никогда не соглашайся на обещание «добавлю после обмена». Все предметы должны быть в окне сделки.", "ТРЕЙД: перед подтверждением ещё раз проверь каждый предмет с обеих сторон.", "ТРЕЙД: не торопись, даже если игрок пишет, что предложение действует только несколько секунд.", "ТРЕЙД: если не уверен в стоимости предмета, лучше отменить обмен и сначала проверить данные.", "ТРЕЙД: обычный фрукт и его Permanent-версия — разные предметы с очень разной ценностью.", "ТРЕЙД: уточняй, какую именно версию предмета предлагает игрок — обычную или перманентную.", "ТРЕЙД: не считай обмен выгодным только потому, что сумма Value на одной стороне больше.", "ТРЕЙД: спрос помогает понять, насколько легко будет найти следующего обменщика.", "ТРЕЙД: перед большим обменом сравни несколько свежих предложений, а не ориентируйся на одно.", "ТРЕЙД: не отдавай предметы по частям в надежде, что незнакомец выполнит обещание позже.", "ТРЕЙД: проверяй название предмета в окне обмена — похожие названия легко перепутать.", "ТРЕЙД: если игрок меняет условия прямо перед подтверждением, остановись и проверь всё заново.", "ТРЕЙД: не обязательно принимать каждый оффер. Можно спокойно подождать более подходящий.", "ТРЕЙД: сохраняй редкие предметы, если не понимаешь, насколько легко их будет получить снова.", "ТРЕЙД: не путай игровую цену у торговца с торговой ценностью между игроками.", "ТРЕЙД: учитывай ограниченность предмета и то, доступен ли он сейчас в игре.", "ТРЕЙД: если предложение выглядит слишком хорошим, перепроверь его особенно внимательно.", "ТРЕЙД: не верь сообщениям о «секретном удвоении» предметов или гарантированной прибыли.", "ТРЕЙД: не сообщай пароль и коды подтверждения ради обмена или подарка.", "ФРУКТЫ: перед тем как съесть новый фрукт, убедись, что действительно хочешь заменить текущий.", "ФРУКТЫ: храни редкий фрукт в хранилище, если пока не планируешь его использовать.", "ФРУКТЫ: выбирай фрукт под свою цель — фарм, боссов, исследование или PvP.", "ФРУКТЫ: высокий урон не всегда означает удобный фарм. Важны дальность и область атак.", "ФРУКТЫ: проверь способности фрукта и требования к мастерству, прежде чем менять билд.", "ФРУКТЫ: для фарма групп врагов обычно удобны способности с широкой областью поражения.", "ФРУКТЫ: для перемещения по морю и островам учитывай мобильность выбранного фрукта.", "ФРУКТЫ: не меняй фрукт только из-за моды — попробуй понять, подходит ли он твоему стилю.", "ФРУКТЫ: пробуди способности, если это нужно твоему билду, но сначала проверь требования.", "ФРУКТЫ: у разных фруктов разная сложность освоения. Дай новому фрукту время.", "PVP: не трать все умения одновременно — оставь возможность защититься или отступить.", "PVP: меняй направление движения и высоту, чтобы сопернику было сложнее предугадать твой ход.", "PVP: следи за умениями противника и замечай, когда он потратил важную способность.", "PVP: не начинай комбо наугад. Сначала дождись удобного момента и точного попадания.", "PVP: тренируй попадание отдельными умениями, прежде чем собирать длинные комбо.", "PVP: настрой удобные клавиши и чувствительность камеры, чтобы быстрее реагировать.", "PVP: если промахнулся важным умением, не стой на месте — смени позицию и восстанови контроль.", "PVP: изучай дистанцию атак своего фрукта, чтобы не тратить способности слишком далеко.", "PVP: используй тренировочные бои, чтобы проверять комбинации без спешки.", "PVP: после поражения попробуй понять, какое решение не сработало, вместо случайной смены билда.", "БОССЫ: перед боем проверь здоровье, энергию и готовность нужных способностей.", "БОССЫ: если босс опасен вблизи, сохраняй дистанцию и не стой в одной точке.", "БОССЫ: изучи поведение босса и атакуй в безопасные промежутки между его умениями.", "ФАРМ: заранее выбери маршрут между заданиями, чтобы меньше времени тратить на переходы.", "ФАРМ: выполняй задания подходящего уровня — так опыт обычно набирается эффективнее.", "ФАРМ: распределяй характеристики под свой основной стиль игры, а не понемногу во всё.", "ИГРА: используй безопасные места для передышки и не рискуй предметами без необходимости.", "ИГРА: если сервер сильно лагает, попробуй сменить его — задержка мешает и фарму, и боям.", "ИГРА: против нечестной игры не отвечай сторонними скриптами — отправь жалобу через Roblox.", "ИГРА: делай перерывы, если долго фармишь. После отдыха проще замечать ошибки и планировать действия."];let tipPool=[];let tipTimer=null;
-function nextTip(){if(!tipPool.length)tipPool=[...tips].sort(()=>Math.random()-.5);const t=tipPool.pop();document.querySelector('#tip').textContent=t;const seconds=t.length<105?5:t.length<190?10:15;clearTimeout(tipTimer);tipTimer=setTimeout(nextTip,seconds*1000)}
-function fmt(n){n=Number(n)||0;for(const [s,d] of [['T',1e12],['B',1e9],['M',1e6],['K',1e3]])if(n>=d)return (n/d).toFixed(2).replace(/\.00$/,'').replace(/(\.\d)0$/,'$1')+s;return String(Math.round(n))}
-function val(x){return Number(x.numeric)||0}function renderFilters(){document.querySelector('#filters').innerHTML=categories.map(c=>`<button class="filter ${c===activeCategory?'active':''}" data-cat="${c}">${c}</button>`).join('');document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{activeCategory=b.dataset.cat;renderFilters();renderCards()})}
-function renderCards(){let q=document.querySelector('#search').value.toLowerCase();let list=allItems.filter(x=>(activeCategory==='Все'||x.category===activeCategory)&&x.name.toLowerCase().includes(q)).sort((a,b)=>val(b)-val(a));document.querySelector('#cards').innerHTML=list.map(x=>`<article class="item"><div class="itemtop">${x.image?`<img class="pic" src="${x.image}" loading="lazy" onerror="this.style.visibility='hidden'">`:'<div class="pic"></div>'}<div><div class="name">${esc(x.name)}</div><div class="rarity">${esc(x.rarity||'Предмет')} · ${esc(x.category||'')}</div></div></div><div class="value">${esc(x.value||'—')}</div><div class="meta"><span class="chip">Demand ${esc(x.demand||'—')}/10</span><span class="chip">${esc(x.trend||'Unknown')}</span></div></article>`).join('')||'<div class="empty">Ничего не найдено</div>';fillSelects()}
-function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function fillSelects(){for(const id of ['giveSelect','getSelect']){let el=document.getElementById(id),old=el.value;el.innerHTML=allItems.slice().sort((a,b)=>val(b)-val(a)).map((x,i)=>`<option value="${i}">${esc(x.name)} · ${esc(x.value)}</option>`).join('');if(old)el.value=old}}
-function tradeRender(){for(const [side,arr] of [['give',give],['get',get]]){document.querySelector('#'+side+'List').innerHTML=arr.map((x,i)=>`<div class="tradeitem"><span>${esc(x.name)} <small>(${esc(x.value)})</small></span><button class="btn" data-remove="${side}:${i}">×</button></div>`).join('')||'<div class="sub">Пока пусто</div>';document.querySelector('#'+side+'Total').textContent='Итого: '+fmt(arr.reduce((s,x)=>s+val(x),0))}let a=give.reduce((s,x)=>s+val(x),0),b=get.reduce((s,x)=>s+val(x),0),diff=b-a;document.querySelector('#tradeResult').textContent=(!give.length||!get.length)?'Добавь предметы с обеих сторон, чтобы сравнить стоимость.':`Разница: ${diff>=0?'+':''}${fmt(diff)} · ${Math.abs(diff)<a*.05?'Примерно равный обмен':diff>0?'Ты получаешь больше по стоимости':'Ты отдаёшь больше по стоимости'}`;document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{let [s,i]=b.dataset.remove.split(':');(s==='give'?give:get).splice(+i,1);tradeRender()})}
-document.querySelector('#addGive').onclick=()=>{let x=allItems[+document.querySelector('#giveSelect').value];if(x)give.push(x);tradeRender()};document.querySelector('#addGet').onclick=()=>{let x=allItems[+document.querySelector('#getSelect').value];if(x)get.push(x);tradeRender()};document.querySelector('#clear').onclick=()=>{give=[];get=[];tradeRender()};
-function view(v){document.querySelector('#valuesView').classList.toggle('hidden',v!=='values');document.querySelector('#tradesView').classList.toggle('hidden',v!=='trades');document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v))}document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view));document.querySelector('#search').oninput=renderCards;
-async function load(){try{let r=await fetch('/api/items'),d=await r.json();allItems=d.items||[];document.querySelector('#status').textContent=allItems.length?`Кэш · ${allItems.length} предметов`:'Нажми «Обновить цены»';renderFilters();renderCards();tradeRender();}catch(e){document.querySelector('#status').textContent='Нет связи с сервером'}}
-document.querySelector('#refresh').onclick=async()=>{let b=document.querySelector('#refresh');b.disabled=true;b.textContent='Обновляю…';document.querySelector('#status').textContent='Загружаем данные с сайта…';try{let r=await fetch('/api/refresh',{method:'POST'}),d=await r.json();if(!r.ok)throw Error(d.message||'Ошибка обновления');allItems=d.items;renderCards();renderFilters();tradeRender();document.querySelector('#status').textContent=`Обновлено · ${d.count} предметов`;if(d.errors?.length)console.warn('Ошибки отдельных предметов:',d.errors)}catch(e){document.querySelector('#status').textContent='Не удалось обновить';alert(e.message)}finally{b.disabled=false;b.textContent='↻ Обновить цены'}};
-load();nextTip();if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
-</script></body></html>
+const categories=['Все','Фрукты','Пермы','Скины','Мутации','Геймпассы'];
+let allItems=[],activeCategory='Все',give=[],get=[];
+let tipTimer=null;
+let loadingTimer=null;
+let pollTimer=null;
+let loadingStarted=0;
+let loadingActive=false;
+
+const tips=[
+"ТРЕЙД: сравнивай не только Value, но и Demand — дорогой предмет может быть сложнее обменять.",
+"ТРЕЙД: никогда не соглашайся на обещание «добавлю после обмена». Все предметы должны быть в окне сделки.",
+"ТРЕЙД: перед подтверждением ещё раз проверь каждый предмет с обеих сторон.",
+"ТРЕЙД: не торопись, даже если игрок пишет, что предложение действует только несколько секунд.",
+"ТРЕЙД: если не уверен в стоимости предмета, лучше отменить обмен и сначала проверить данные.",
+"ТРЕЙД: обычный фрукт и его Permanent-версия — разные предметы с очень разной ценностью.",
+"ТРЕЙД: уточняй, какую именно версию предмета предлагает игрок — обычную или перманентную.",
+"ТРЕЙД: не считай обмен выгодным только потому, что сумма Value на одной стороне больше.",
+"ТРЕЙД: спрос помогает понять, насколько легко будет найти следующего обменщика.",
+"ТРЕЙД: перед большим обменом сравни несколько свежих предложений, а не ориентируйся на одно.",
+"ТРЕЙД: не отдавай предметы по частям в надежде, что незнакомец выполнит обещание позже.",
+"ТРЕЙД: проверяй название предмета в окне обмена — похожие названия легко перепутать.",
+"ТРЕЙД: если игрок меняет условия прямо перед подтверждением, остановись и проверь всё заново.",
+"ТРЕЙД: не обязательно принимать каждый оффер. Можно спокойно подождать более подходящего.",
+"ТРЕЙД: сохраняй редкие предметы, если не понимаешь, насколько легко их будет получить снова.",
+"ТРЕЙД: не путай игровую цену у торговца с торговой ценностью между игроками.",
+"ТРЕЙД: учитывай ограниченность предмета и то, доступен ли он сейчас в игре.",
+"ТРЕЙД: если предложение выглядит слишком хорошим, перепроверь его особенно внимательно.",
+"ТРЕЙД: не верь сообщениям о «секретном удвоении» предметов или гарантированной прибыли.",
+"ТРЕЙД: не сообщай пароль и коды подтверждения ради обмена или подарка.",
+"ФРУКТЫ: перед тем как съесть новый фрукт, убедись, что действительно хочешь заменить текущий.",
+"ФРУКТЫ: храни редкий фрукт в хранилище, если пока не планируешь его использовать.",
+"ФРУКТЫ: выбирай фрукт под свою цель — фарм, боссов, исследование или PvP.",
+"ФРУКТЫ: высокий урон не всегда означает удобный фарм. Важны дальность и область атак.",
+"ФРУКТЫ: проверь способности фрукта и требования к мастерству, прежде чем менять билд.",
+"ФРУКТЫ: для фарма групп врагов обычно удобны способности с широкой областью поражения.",
+"ФРУКТЫ: для перемещения по морю и островам учитывай мобильность выбранного фрукта.",
+"ФРУКТЫ: не меняй фрукт только из-за моды — попробуй понять, подходит ли он твоему стилю.",
+"ФРУКТЫ: пробуди способности, если это нужно твоему билду, но сначала проверь требования.",
+"ФРУКТЫ: у разных фруктов разная сложность освоения. Дай новому фрукту время.",
+"PVP: не трать все умения одновременно — оставь возможность защититься или отступить.",
+"PVP: меняй направление движения и высоту, чтобы сопернику было сложнее предугадать твой ход.",
+"PVP: следи за умениями противника и замечай, когда он потратил важную способность.",
+"PVP: не начинай комбо наугад. Сначала дождись удобного момента и точного попадания.",
+"PVP: тренируй попадание отдельными умениями, прежде чем собирать длинные комбо.",
+"PVP: настрой удобные клавиши и чувствительность камеры, чтобы быстрее реагировать.",
+"PVP: если промахнулся важным умением, не стой на месте — смени позицию и восстанови контроль.",
+"PVP: изучай дистанцию атак своего фрукта, чтобы не тратить способности слишком далеко.",
+"PVP: используй тренировочные бои, чтобы проверять комбинации без спешки.",
+"PVP: после поражения попробуй понять, какое решение не сработало, вместо случайной смены билда.",
+"БОССЫ: перед боем проверь здоровье, энергию и готовность нужных способностей.",
+"БОССЫ: если босс опасен вблизи, сохраняй дистанцию и не стой в одной точке.",
+"БОССЫ: изучи поведение босса и атакуй в безопасные промежутки между его умениями.",
+"ФАРМ: заранее выбери маршрут между заданиями, чтобы меньше времени тратить на переходы.",
+"ФАРМ: выполняй задания подходящего уровня — так опыт обычно набирается эффективнее.",
+"ФАРМ: распределяй характеристики под свой основной стиль игры, а не понемногу во всё.",
+"ИГРА: используй безопасные места для передышки и не рискуй предметами без необходимости.",
+"ИГРА: если сервер сильно лагает, попробуй сменить его — задержка мешает и фарму, и боям.",
+"ИГРА: против нечестной игры не отвечай сторонними скриптами — отправь жалобу через Roblox.",
+"ИГРА: делай перерывы, если долго фармишь. После отдыха проще замечать ошибки и планировать действия."
+];
+
+let tipPool=[];
+
+function nextTip(){
+ if(!tipPool.length)tipPool=[...tips].sort(()=>Math.random()-.5);
+ const t=tipPool.pop();
+ document.querySelector('#tip').textContent=t;
+ const seconds=t.length<105?5:t.length<190?10:15;
+ clearTimeout(tipTimer);
+ tipTimer=setTimeout(nextTip,seconds*1000);
+}
+
+function fmt(n){
+ n=Number(n)||0;
+ for(const [s,d] of [['T',1e12],['B',1e9],['M',1e6],['K',1e3]])
+  if(n>=d)return (n/d).toFixed(2).replace(/\.00$/,'').replace(/(\.\d)0$/,'$1')+s;
+ return String(Math.round(n));
+}
+
+function val(x){return Number(x.numeric)||0}
+
+function renderFilters(){
+ document.querySelector('#filters').innerHTML=categories.map(c=>
+ `<button class="filter ${c===activeCategory?'active':''}" data-cat="${c}">${c}</button>`
+ ).join('');
+ document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{
+  activeCategory=b.dataset.cat;renderFilters();renderCards();
+ });
+}
+
+function renderCards(){
+ let q=document.querySelector('#search').value.toLowerCase();
+ let list=allItems.filter(x=>
+  (activeCategory==='Все'||x.category===activeCategory)&&
+  x.name.toLowerCase().includes(q)
+ ).sort((a,b)=>val(b)-val(a));
+
+ document.querySelector('#cards').innerHTML=list.map(x=>
+ `<article class="item">
+  <div class="itemtop">
+   ${x.image?`<img class="pic" src="${esc(x.image)}" loading="lazy" onerror="this.style.visibility='hidden'">`:'<div class="pic"></div>'}
+   <div>
+    <div class="name">${esc(x.name)}</div>
+    <div class="rarity">${esc(x.rarity||'Предмет')} · ${esc(x.category||'')}</div>
+   </div>
+  </div>
+  <div class="value">${esc(x.value||'—')}</div>
+  <div class="meta">
+   <span class="chip">Demand ${esc(x.demand||'—')}/10</span>
+   <span class="chip">${esc(x.trend||'Unknown')}</span>
+  </div>
+ </article>`
+ ).join('')||'<div class="empty">Ничего не найдено</div>';
+
+ fillSelects();
+}
+
+function esc(s){
+ return String(s??'').replace(/[&<>"']/g,c=>({
+ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+ }[c]));
+}
+
+function fillSelects(){
+ for(const id of ['giveSelect','getSelect']){
+  let el=document.getElementById(id),old=el.value;
+  el.innerHTML=allItems.slice().sort((a,b)=>val(b)-val(a)).map((x,i)=>
+   `<option value="${i}">${esc(x.name)} · ${esc(x.value)}</option>`
+  ).join('');
+  if(old)el.value=old;
+ }
+}
+
+function tradeRender(){
+ for(const [side,arr] of [['give',give],['get',get]]){
+  document.querySelector('#'+side+'List').innerHTML=arr.map((x,i)=>
+   `<div class="tradeitem">
+    <span>${esc(x.name)} <small>(${esc(x.value)})</small></span>
+    <button class="btn" data-remove="${side}:${i}">×</button>
+   </div>`
+  ).join('')||'<div class="sub">Пока пусто</div>';
+
+  document.querySelector('#'+side+'Total').textContent=
+   'Итого: '+fmt(arr.reduce((s,x)=>s+val(x),0));
+ }
+
+ let a=give.reduce((s,x)=>s+val(x),0);
+ let b=get.reduce((s,x)=>s+val(x),0);
+ let diff=b-a;
+
+ document.querySelector('#tradeResult').textContent=
+ (!give.length||!get.length)?
+ 'Добавь предметы с обеих сторон, чтобы сравнить стоимость.':
+ `Разница: ${diff>=0?'+':''}${fmt(diff)} · ${
+ Math.abs(diff)<a*.05?'Примерно равный обмен':
+ diff>0?'Ты получаешь больше по стоимости':'Ты отдаёшь больше по стоимости'}`;
+
+ document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{
+  let [s,i]=b.dataset.remove.split(':');
+  (s==='give'?give:get).splice(+i,1);
+  tradeRender();
+ });
+}
+
+document.querySelector('#addGive').onclick=()=>{
+ let x=allItems[+document.querySelector('#giveSelect').value];
+ if(x)give.push(x);
+ tradeRender();
+};
+
+document.querySelector('#addGet').onclick=()=>{
+ let x=allItems[+document.querySelector('#getSelect').value];
+ if(x)get.push(x);
+ tradeRender();
+};
+
+document.querySelector('#clear').onclick=()=>{
+ give=[];get=[];tradeRender();
+};
+
+function view(v){
+ document.querySelector('#valuesView').classList.toggle('hidden',v!=='values');
+ document.querySelector('#tradesView').classList.toggle('hidden',v!=='trades');
+ document.querySelectorAll('[data-view]').forEach(b=>
+  b.classList.toggle('active',b.dataset.view===v)
+ );
+}
+
+document.querySelectorAll('[data-view]').forEach(b=>
+ b.onclick=()=>view(b.dataset.view)
+);
+
+document.querySelector('#search').oninput=renderCards;
+
+/* LOADING SCREEN FUNCTIONS */
+
+function showLoader(stage='Подключаемся к серверу...'){
+ loadingActive=true;
+ loadingStarted=Date.now();
+ document.querySelector('#loader').classList.remove('hide','retry');
+ document.querySelector('#loadererror').textContent='';
+ document.querySelector('#loadingnote').textContent=
+  'Получаем данные. Пожалуйста, подожди.';
+ setProgress(0,stage);
+ clearInterval(loadingTimer);
+ loadingTimer=setInterval(()=>{
+  document.querySelector('#loadseconds').textContent=
+   ((Date.now()-loadingStarted)/1000).toFixed(1)+' сек';
+ },100);
+}
+
+function setProgress(percent,stage){
+ percent=Math.max(0,Math.min(100,Number(percent)||0));
+ document.querySelector('#progressfill').style.width=percent+'%';
+ document.querySelector('#loadpercent').textContent=Math.round(percent)+'%';
+ if(stage)document.querySelector('#loadstage').textContent=stage;
+}
+
+function hideLoader(){
+ loadingActive=false;
+ clearInterval(loadingTimer);
+ clearInterval(pollTimer);
+ setProgress(100,'Загрузка завершена!');
+ document.querySelector('#loadingnote').textContent='Предметы готовы!';
+ setTimeout(()=>{
+  document.querySelector('#loader').classList.add('hide');
+ },500);
+}
+
+function loaderError(message){
+ clearInterval(loadingTimer);
+ clearInterval(pollTimer);
+ document.querySelector('#loaderbox').classList.add('retry');
+ document.querySelector('#loadstage').textContent='Не удалось загрузить данные';
+ document.querySelector('#loadererror').textContent=message;
+ document.querySelector('#loadingnote').textContent=
+  'Проверь соединение и попробуй обновить страницу.';
+}
+
+/* BACKEND PROGRESS */
+
+async function getProgress(){
+ const r=await fetch('/api/progress',{cache:'no-store'});
+ if(!r.ok)throw Error('Не удалось получить прогресс');
+ return await r.json();
+}
+
+async function pollProgress(){
+ clearInterval(pollTimer);
+
+ pollTimer=setInterval(async()=>{
+  try{
+   const p=await getProgress();
+
+   setProgress((p.progress||0)*100,p.stage||'Загружаем данные...');
+   document.querySelector('#loadseconds').textContent=
+    Number(p.elapsed||0).toFixed(1)+' сек';
+
+   if(p.done){
+    clearInterval(pollTimer);
+
+    if(p.error){
+     loaderError(p.error);
+     document.querySelector('#status').textContent='Ошибка обновления';
+     return;
+    }
+
+    await loadItemsAfterRefresh();
+    return;
+   }
+  }catch(e){
+   // Если сервер временно не ответил, следующая проверка повторится.
+  }
+ },700);
+}
+
+async function loadItemsAfterRefresh(){
+ try{
+  const r=await fetch('/api/items',{cache:'no-store'});
+  if(!r.ok)throw Error('Не удалось получить предметы');
+  const d=await r.json();
+
+  allItems=d.items||[];
+  renderFilters();
+  renderCards();
+  tradeRender();
+
+  document.querySelector('#status').textContent=
+   `Обновлено · ${allItems.length} предметов`;
+
+  const p=await getProgress();
+  if(p.errors?.length)console.warn('Ошибки предметов:',p.errors);
+
+  hideLoader();
+ }catch(e){
+  loaderError(e.message);
+ }
+}
+
+async function startRefresh(){
+ if(loadingActive)return;
+
+ showLoader('Подключаемся к Blox Fruits Values...');
+ document.querySelector('#refresh').disabled=true;
+ document.querySelector('#refresh').textContent='Обновляю…';
+ document.querySelector('#status').textContent='Обновление данных...';
+
+ try{
+  const r=await fetch('/api/refresh',{method:'POST'});
+  const d=await r.json();
+
+  // Если обновление уже запущено, просто подключаемся к его прогрессу.
+  if(!r.ok&&r.status!==409){
+   throw Error(d.message||'Ошибка запуска обновления');
+  }
+
+  pollProgress();
+ }catch(e){
+  loaderError(e.message);
+  document.querySelector('#status').textContent='Не удалось обновить';
+ }finally{
+  document.querySelector('#refresh').disabled=false;
+  document.querySelector('#refresh').textContent='↻ Обновить цены';
+ }
+}
+
+document.querySelector('#refresh').onclick=startRefresh;
+
+/* INITIAL LOAD */
+
+async function load(){
+ showLoader('Подключаемся к серверу...');
+
+ try{
+  const r=await fetch('/api/items',{cache:'no-store'});
+  if(!r.ok)throw Error('Сервер не ответил');
+
+  const d=await r.json();
+  allItems=d.items||[];
+
+  renderFilters();
+  renderCards();
+  tradeRender();
+
+  document.querySelector('#status').textContent=
+   allItems.length?`Кэш · ${allItems.length} предметов`:'Подготавливаем данные...';
+
+  if(allItems.length){
+   hideLoader();
+  }else{
+   // Если кэша ещё нет, запускаем первое получение данных.
+   loadingActive=false;
+   await startRefresh();
+  }
+ }catch(e){
+  loaderError('Нет связи с сервером. Попробуй обновить страницу.');
+  document.querySelector('#status').textContent='Нет связи с сервером';
+ }
+}
+
+load();
+nextTip();
+
+if('serviceWorker'in navigator){
+ navigator.serviceWorker.register('/sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
