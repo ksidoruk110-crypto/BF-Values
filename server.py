@@ -12,7 +12,7 @@ import re
 import json
 import time
 import threading
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit, urlunsplit
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -205,10 +205,53 @@ def classify_item(name, rarity="", card_text=""):
     return "Скины"
 
 
+def normalized_image_key(url):
+    """
+    Убирает параметры URL для сравнения картинок.
+    Например, одинаковые изображения с разными query-параметрами
+    считаются одним изображением.
+    """
+    if not url:
+        return ""
+
+    try:
+        parts = urlsplit(url.strip())
+
+        return urlunsplit((
+            parts.scheme.casefold(),
+            parts.netloc.casefold(),
+            parts.path,
+            "",
+            ""
+        ))
+
+    except Exception:
+        return url.strip().casefold()
+
+
+def image_is_valid(url):
+    if not url:
+        return False
+
+    low = url.casefold()
+
+    if low.startswith("data:"):
+        return False
+
+    if any(word in low for word in (
+        "logo", "avatar", "flag", "banner",
+        "sprite", "placeholder", "favicon"
+    )):
+        return False
+
+    return True
+
+
 def extract_image(card, expected_name=""):
     expected = re.sub(
         r"[^a-z0-9]+", "", expected_name.casefold()
     )
+
     candidates = []
 
     for image in card.find_all("img"):
@@ -239,16 +282,12 @@ def extract_image(card, expected_name=""):
             )
 
         for candidate in urls:
-            if not candidate or candidate.startswith("data:"):
+            if not candidate:
                 continue
 
             full_url = urljoin(SITE, candidate)
-            low = full_url.casefold()
 
-            if any(word in low for word in (
-                "logo", "avatar", "flag",
-                "banner", "sprite", "placeholder"
-            )):
+            if not image_is_valid(full_url):
                 continue
 
             if expected and expected in normalized:
@@ -268,7 +307,10 @@ def extract_image(card, expected_name=""):
             )
 
             if expected and expected in normalized_url:
-                return urljoin(SITE, url)
+                full_url = urljoin(SITE, url)
+
+                if image_is_valid(full_url):
+                    return full_url
 
     return ""
 
@@ -405,18 +447,22 @@ def fetch_item_details(item):
 
     h1 = soup.find("h1")
 
+    expected_name = item.get(
+        "base_name", item["name"]
+    )
+
     if h1:
-        h1_name = re.sub(
-            r"^#+\s*", "", h1.get_text(" ", strip=True)
+        h1_name = normalize_name(
+            h1.get_text(" ", strip=True)
         ).casefold()
 
-        expected_name = item.get(
-            "base_name", item["name"]
+        expected_normalized = normalize_name(
+            expected_name
         ).casefold()
 
         if (
-            expected_name not in h1_name
-            and h1_name not in expected_name
+            expected_normalized not in h1_name
+            and h1_name not in expected_normalized
         ):
             return None
 
@@ -488,8 +534,9 @@ def fetch_item_details(item):
                 else "Stable"
             )
 
+    # Ищем изображение только по совпадающему названию.
     expected = re.sub(
-        r"[^a-z0-9]+", "", item["name"].casefold()
+        r"[^a-z0-9]+", "", expected_name.casefold()
     )
 
     image_url = ""
@@ -503,47 +550,77 @@ def fetch_item_details(item):
             r"[^a-z0-9]+", "", alt.casefold()
         )
 
-        if expected and expected in alt_norm:
-            candidates = [
-                img.get("src"),
-                img.get("data-src"),
-                img.get("data-lazy-src"),
-                img.get("data-original")
-            ]
+        if not expected or expected not in alt_norm:
+            continue
 
-            if img.get("srcset"):
-                candidates.append(
-                    img.get("srcset", "")
-                    .split(",")[-1].strip().split(" ")[0]
-                )
+        candidates = [
+            img.get("src"),
+            img.get("data-src"),
+            img.get("data-lazy-src"),
+            img.get("data-original"),
+            img.get("data-image")
+        ]
 
-            image_url = next(
-                (
-                    urljoin(page_url, url)
-                    for url in candidates
-                    if url and not url.startswith("data:")
-                ),
-                ""
+        if img.get("srcset"):
+            candidates.append(
+                img.get("srcset", "")
+                .split(",")[-1].strip().split(" ")[0]
             )
 
-            if image_url:
+        for candidate in candidates:
+            if not candidate:
+                continue
+
+            full_url = urljoin(page_url, candidate)
+
+            if image_is_valid(full_url):
+                image_url = full_url
                 break
 
-    if not image_url:
-        og = soup.find("meta", property="og:image")
+        if image_url:
+            break
 
-        if og and og.get("content"):
-            candidate = urljoin(page_url, og["content"])
-
-            if not any(x in candidate.casefold() for x in (
-                "logo", "avatar", "banner", "sprite"
-            )):
-                image_url = candidate
-
+    # ВАЖНО:
+    # Не используем общий og:image без проверки названия.
+    # Он часто одинаковый на всех страницах сайта.
     if image_url:
         result["image"] = image_url
 
     return result
+
+
+def remove_duplicate_images(data):
+    """
+    Если несколько разных предметов получили один и тот же URL,
+    убираем повторяющуюся картинку у последующих предметов.
+
+    Это лучше, чем показывать чужое изображение.
+    """
+    owners = {}
+
+    for item in data:
+        url = item.get("image", "")
+
+        if not url:
+            continue
+
+        key = normalized_image_key(url)
+
+        if not key:
+            item["image"] = ""
+            continue
+
+        name_key = (
+            item.get("name", "").casefold(),
+            item.get("category", "")
+        )
+
+        if key not in owners:
+            owners[key] = name_key
+        elif owners[key] != name_key:
+            item["image"] = ""
+
+    return data
 
 
 def download_values(progress_callback=None):
@@ -841,7 +918,12 @@ def download_values(progress_callback=None):
             + (f"Подробности: {details}" if details else "")
         )
 
-    return list(unique.values()), errors
+    result = list(unique.values())
+
+    # Убираем повторяющиеся URL изображений.
+    result = remove_duplicate_images(result)
+
+    return result, errors
 
 
 # --------------------------------------------------
