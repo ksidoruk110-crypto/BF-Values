@@ -1,16 +1,22 @@
+
 # -*- coding: utf-8 -*-
 """
 BF VALUES — Trading Assistant
 Mobile + desktop web server.
+
 Источник: https://bloxfruitsvalues.com/value-list
+
+Кэш цен: bf_values_cache.json
+Локальные изображения: static/item_images/
 """
 
 import re
 import json
 import time
+import hashlib
 import threading
-from urllib.parse import urljoin, urlsplit, urlunsplit, unquote
 from pathlib import Path
+from urllib.parse import urljoin, urlsplit, urlunsplit, unquote
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import requests
@@ -18,11 +24,21 @@ from bs4 import BeautifulSoup
 from flask import Flask, jsonify, send_from_directory
 
 
+# ==================================================
+# SETTINGS
+# ==================================================
+
 SITE = "https://bloxfruitsvalues.com"
 VALUES_URL = f"{SITE}/value-list"
 
-# При изменении формата данных увеличивай версию.
-CACHE_VERSION = 2
+CACHE_VERSION = 3
+CACHE_MAX_AGE = 15 * 60
+
+BASE_DIR = Path(__file__).resolve().parent
+CACHE_FILE = BASE_DIR / "bf_values_cache.json"
+IMAGE_DIR = BASE_DIR / "static" / "item_images"
+
+MAX_IMAGE_SIZE = 8 * 1024 * 1024
 
 FRUITS = {
     "Rocket", "Spin", "Blade", "Spring", "Bomb", "Smoke", "Spike",
@@ -57,7 +73,13 @@ MUTATION_NAMES = {
     "Purple Lightning", "Red Lightning"
 }
 
+
+# ==================================================
+# HTTP SESSION
+# ==================================================
+
 session = requests.Session()
+
 session.headers.update({
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -70,16 +92,14 @@ session.headers.update({
     "Accept-Language": "en-US,en;q=0.9"
 })
 
-items = []
 
-CACHE_FILE = Path(__file__).resolve().with_name("bf_values_cache.json")
-CACHE_MAX_AGE = 15 * 60
+# ==================================================
+# CACHE
+# ==================================================
+
+items = []
 cache_saved_at = 0
 
-
-# --------------------------------------------------
-# CACHE
-# --------------------------------------------------
 
 def load_cache():
     global cache_saved_at
@@ -92,8 +112,11 @@ def load_cache():
             CACHE_FILE.read_text(encoding="utf-8")
         )
 
-        # Старый кэш с неправильными картинками не используем.
-        if payload.get("version") != CACHE_VERSION:
+        version = payload.get("version")
+
+        # Версия 2 принимается только для сохранения цен.
+        # Старые внешние ссылки на изображения не используем.
+        if version not in (2, CACHE_VERSION):
             cache_saved_at = 0
             return []
 
@@ -103,20 +126,46 @@ def load_cache():
         if not isinstance(cached_items, list):
             return []
 
-        return [
-            item for item in cached_items
-            if isinstance(item, dict)
-            and item.get("name")
-            and item.get("value")
-        ]
+        result = []
 
-    except Exception:
+        for item in cached_items:
+            if not isinstance(item, dict):
+                continue
+
+            if not item.get("name") or not item.get("value"):
+                continue
+
+            item = dict(item)
+
+            image = str(item.get("image", ""))
+
+            # Сохраняем только локальные картинки,
+            # которые действительно существуют на диске.
+            if image.startswith("/static/item_images/"):
+                filename = image.rsplit("/", 1)[-1]
+                image_path = IMAGE_DIR / filename
+
+                if not image_path.is_file():
+                    item["image"] = ""
+            else:
+                item["image"] = ""
+
+            result.append(item)
+
+        return result
+
+    except Exception as exc:
+        print("Ошибка чтения кэша:", exc)
         cache_saved_at = 0
         return []
 
 
 def save_cache(data):
+    global cache_saved_at
+
     try:
+        IMAGE_DIR.mkdir(parents=True, exist_ok=True)
+
         payload = {
             "version": CACHE_VERSION,
             "saved_at": time.time(),
@@ -135,6 +184,7 @@ def save_cache(data):
         )
 
         temporary.replace(CACHE_FILE)
+        cache_saved_at = payload["saved_at"]
 
     except Exception as exc:
         print("Ошибка сохранения кэша:", exc)
@@ -143,16 +193,20 @@ def save_cache(data):
 items = load_cache()
 
 
-# --------------------------------------------------
+# ==================================================
 # VALUE HELPERS
-# --------------------------------------------------
+# ==================================================
 
 def number_value(value):
     if value is None:
         return 0.0
 
     text = str(value).upper().replace(",", "").strip()
-    match = re.search(r"(\d+(?:\.\d+)?)\s*([KMBT]?)", text)
+
+    match = re.search(
+        r"(\d+(?:\.\d+)?)\s*([KMBT]?)",
+        text
+    )
 
     if not match:
         return 0.0
@@ -210,9 +264,9 @@ def name_matches(expected_name, text):
     return expected in actual
 
 
-# --------------------------------------------------
+# ==================================================
 # ITEM CATEGORIES
-# --------------------------------------------------
+# ==================================================
 
 def classify_item(name, rarity="", card_text=""):
     clean = normalize_name(name)
@@ -221,18 +275,10 @@ def classify_item(name, rarity="", card_text=""):
     if any(word.casefold() in lower for word in GAMEPASS_WORDS):
         return "Геймпассы"
 
-    custom_mutations = {
-        x.casefold() for x in CUSTOM_MUTATION_NAMES
-    }
-
-    custom_skins = {
-        x.casefold() for x in CUSTOM_SKIN_NAMES
-    }
-
-    if lower in custom_mutations:
+    if lower in {x.casefold() for x in CUSTOM_MUTATION_NAMES}:
         return "Мутации"
 
-    if lower in custom_skins:
+    if lower in {x.casefold() for x in CUSTOM_SKIN_NAMES}:
         return "Скины"
 
     if clean in FRUITS or clean.replace(" ", "") in {
@@ -246,9 +292,9 @@ def classify_item(name, rarity="", card_text=""):
     return "Скины"
 
 
-# --------------------------------------------------
+# ==================================================
 # IMAGE HELPERS
-# --------------------------------------------------
+# ==================================================
 
 def normalized_image_key(url):
     if not url:
@@ -291,10 +337,6 @@ def image_is_valid(url):
 
 
 def image_candidates(img):
-    """
-    Собирает варианты адресов картинки:
-    обычный src, lazy-loading и srcset.
-    """
     candidates = []
 
     for key in (
@@ -321,7 +363,6 @@ def image_candidates(img):
                 if candidate:
                     candidates.append(candidate)
 
-    # Убираем повторы, сохраняя порядок.
     result = []
     seen = set()
 
@@ -334,14 +375,10 @@ def image_candidates(img):
 
 
 def extract_image(card, expected_name=""):
-    """
-    Ищет картинку внутри карточки.
-    Проверяет alt/title, адрес файла и текст рядом с картинкой.
-    """
     for img in card.find_all("img"):
         attrs_text = " ".join(
-            str(img.get(key, ""))
-            for key in ("alt", "title", "aria-label")
+            str(img.get(k, ""))
+            for k in ("alt", "title", "aria-label")
         )
 
         parent_text = ""
@@ -372,21 +409,13 @@ def extract_image(card, expected_name=""):
 
 
 def extract_detail_image(soup, page_url, expected_name):
-    """
-    Ищет подходящую картинку на странице предмета.
-
-    Важно: не берёт общий og:image, потому что он может быть
-    одинаковым на всех страницах сайта.
-    """
-    expected = compact_name(expected_name)
-
-    if not expected:
+    if not compact_name(expected_name):
         return ""
 
     for img in soup.find_all("img"):
         alt_text = " ".join(
-            str(img.get(key, ""))
-            for key in ("alt", "title", "aria-label")
+            str(img.get(k, ""))
+            for k in ("alt", "title", "aria-label")
         )
 
         parent_text = ""
@@ -416,8 +445,7 @@ def extract_detail_image(soup, page_url, expected_name):
             if matched_by_text or matched_by_url:
                 return full_url
 
-    # Дополнительно проверяем CSS background-image,
-    # но только если URL содержит название предмета.
+    # Проверяем CSS background-image.
     for tag in soup.find_all(True):
         style_text = tag.get("style", "")
 
@@ -445,9 +473,104 @@ def extract_detail_image(soup, page_url, expected_name):
     return ""
 
 
-# --------------------------------------------------
+def download_image_file(item):
+    """
+    Скачивает изображение на сервер.
+    В item['image'] записывает локальный адрес.
+    """
+
+    source_url = item.get("image", "")
+
+    if not source_url.startswith(("http://", "https://")):
+        return False
+
+    try:
+        response = session.get(
+            source_url,
+            timeout=(6, 18),
+            stream=True
+        )
+
+        response.raise_for_status()
+
+        content_type = response.headers.get(
+            "Content-Type", ""
+        ).split(";")[0].strip().lower()
+
+        data = bytearray()
+
+        for chunk in response.iter_content(64 * 1024):
+            if not chunk:
+                continue
+
+            data.extend(chunk)
+
+            if len(data) > MAX_IMAGE_SIZE:
+                response.close()
+                return False
+
+        response.close()
+
+        if not data:
+            return False
+
+        # Проверяем формат по содержимому файла.
+        raw = bytes(data)
+
+        if raw.startswith(b"\xff\xd8\xff"):
+            extension = ".jpg"
+        elif raw.startswith(b"\x89PNG\r\n\x1a\n"):
+            extension = ".png"
+        elif raw.startswith(b"GIF87a") or raw.startswith(b"GIF89a"):
+            extension = ".gif"
+        elif raw.startswith(b"RIFF") and raw[8:12] == b"WEBP":
+            extension = ".webp"
+        elif len(raw) > 12 and raw[4:8] == b"ftyp":
+            extension = ".avif"
+        else:
+            print(
+                "Неизвестный формат изображения:",
+                item.get("name"),
+                content_type
+            )
+            return False
+
+        IMAGE_DIR.mkdir(
+            parents=True,
+            exist_ok=True
+        )
+
+        filename = hashlib.sha256(
+            source_url.encode("utf-8")
+        ).hexdigest() + extension
+
+        destination = IMAGE_DIR / filename
+
+        if not destination.exists():
+            temporary = destination.with_suffix(
+                destination.suffix + ".tmp"
+            )
+
+            temporary.write_bytes(raw)
+            temporary.replace(destination)
+
+        item["image"] = (
+            "/static/item_images/" + filename
+        )
+
+        return True
+
+    except Exception as exc:
+        print(
+            f"Ошибка скачивания картинки "
+            f"{item.get('name')}: {exc}"
+        )
+        return False
+
+
+# ==================================================
 # PARSE CARD
-# --------------------------------------------------
+# ==================================================
 
 def parse_card(marker):
     node = marker.parent
@@ -469,7 +592,10 @@ def parse_card(marker):
             href = link.get("href", "")
 
             if "/items/" in href:
-                full = urljoin(SITE, href.split("?")[0])
+                full = urljoin(
+                    SITE,
+                    href.split("?")[0]
+                )
 
                 if full not in item_links:
                     item_links.append(full)
@@ -493,6 +619,7 @@ def parse_card(marker):
         return None
 
     card, text, item_page, value_match = selected
+
     slug = item_page.rstrip("/").split("/")[-1]
 
     name = " ".join(
@@ -512,11 +639,15 @@ def parse_card(marker):
     rarity = rarity_match.group(1).title()
 
     demand_match = re.search(
-        r"Demand\s*(\d+)\s*/\s*10", text, re.I
+        r"Demand\s*(\d+)\s*/\s*10",
+        text,
+        re.I
     )
 
     want_match = re.search(
-        r"([\d,]+)\s+want\b", text, re.I
+        r"([\d,]+)\s+want\b",
+        text,
+        re.I
     )
 
     trend_words = (
@@ -531,7 +662,12 @@ def parse_card(marker):
         for word in sorted(trend_words, key=len, reverse=True)
     ) + r")\b"
 
-    trend_match = re.search(trend_pattern, text, re.I)
+    trend_match = re.search(
+        trend_pattern,
+        text,
+        re.I
+    )
+
     trend = trend_match.group(0) if trend_match else "Unknown"
 
     value = (
@@ -572,9 +708,9 @@ def parse_card(marker):
     }
 
 
-# --------------------------------------------------
+# ==================================================
 # ITEM DETAILS
-# --------------------------------------------------
+# ==================================================
 
 def fetch_item_details(item):
     page_url = item.get("image_page")
@@ -589,7 +725,11 @@ def fetch_item_details(item):
 
     response.raise_for_status()
 
-    soup = BeautifulSoup(response.text, "html.parser")
+    soup = BeautifulSoup(
+        response.text,
+        "html.parser"
+    )
+
     page_text = soup.get_text(" ", strip=True)
 
     h1 = soup.find("h1")
@@ -691,7 +831,6 @@ def fetch_item_details(item):
                 else "Stable"
             )
 
-    # Новая проверка изображений.
     image_url = extract_detail_image(
         soup,
         page_url,
@@ -704,16 +843,17 @@ def fetch_item_details(item):
     return result
 
 
-# --------------------------------------------------
+# ==================================================
 # DUPLICATE IMAGE CHECK
-# --------------------------------------------------
+# ==================================================
 
 def remove_duplicate_images(data):
     """
     Не допускаем одну картинку у разных предметов.
-    Обычный фрукт и его Permanent-версия могут использовать
-    одно изображение, поскольку это один и тот же фрукт.
+    Обычный фрукт и Permanent-фрукт могут использовать
+    одну картинку.
     """
+
     owners = {}
 
     for item in data:
@@ -742,9 +882,9 @@ def remove_duplicate_images(data):
     return data
 
 
-# --------------------------------------------------
-# DOWNLOAD ALL VALUES
-# --------------------------------------------------
+# ==================================================
+# DOWNLOAD ALL VALUES + IMAGES
+# ==================================================
 
 def download_values(progress_callback=None):
     collected_links = {}
@@ -755,7 +895,7 @@ def download_values(progress_callback=None):
             try:
                 progress_callback(
                     stage,
-                    max(0.0, min(0.99, float(fraction)))
+                    max(0.0, min(0.999, float(fraction)))
                 )
             except Exception:
                 pass
@@ -765,6 +905,7 @@ def download_values(progress_callback=None):
         0.02
     )
 
+    # Получаем список предметов.
     for page in range(1, 5):
         try:
             if page == 1:
@@ -828,10 +969,7 @@ def download_values(progress_callback=None):
                 else:
                     name = " ".join(
                         part.capitalize()
-                        for part in re.split(
-                            r"[-_]+",
-                            slug
-                        )
+                        for part in re.split(r"[-_]+", slug)
                     )
 
                     rarity = ""
@@ -839,10 +977,7 @@ def download_values(progress_callback=None):
                 if not name:
                     name = " ".join(
                         part.capitalize()
-                        for part in re.split(
-                            r"[-_]+",
-                            slug
-                        )
+                        for part in re.split(r"[-_]+", slug)
                     )
 
                 key = item_page.casefold()
@@ -1013,9 +1148,6 @@ def download_values(progress_callback=None):
         perm_copy["form_type"] = "Permanent"
         perm_copy["permanent_value"] = ""
 
-        # У Permanent та же картинка, что у обычного фрукта.
-        # Если страница Permanent даст отдельную подходящую
-        # картинку, fetch_item_details заменит её.
         perm_copy["image"] = fruit.get("image", "")
 
         perm_copy["image_page"] = (
@@ -1068,7 +1200,7 @@ def download_values(progress_callback=None):
 
                 fraction = (
                     0.66
-                    + 0.32 * (perm_done / perm_total)
+                    + 0.30 * (perm_done / perm_total)
                 )
 
                 report(
@@ -1077,7 +1209,7 @@ def download_values(progress_callback=None):
                     fraction
                 )
 
-    # Удаляем дубликаты предметов.
+    # Убираем дубликаты предметов.
     unique = {
         (
             item["name"].casefold(),
@@ -1101,17 +1233,108 @@ def download_values(progress_callback=None):
 
     result = list(unique.values())
 
-    # Убираем только картинки, ошибочно повторяющиеся
-    # у разных предметов. У обычного и Permanent-фрукта
-    # одна картинка разрешена.
+    # Старые локальные изображения для подстраховки.
+    old_images = {}
+
+    for old_item in load_cache():
+        key = (
+            str(old_item.get("name", "")).casefold(),
+            str(old_item.get("category", "")).casefold()
+        )
+
+        old_image = old_item.get("image", "")
+
+        if old_image.startswith("/static/item_images/"):
+            old_images[key] = old_image
+
+    # Убираем ошибочные повторы внешних ссылок.
     result = remove_duplicate_images(result)
+
+    # Скачиваем реальные файлы изображений.
+    image_jobs = [
+        item for item in result
+        if str(item.get("image", "")).startswith(
+            ("http://", "https://")
+        )
+    ]
+
+    image_total = max(1, len(image_jobs))
+    image_done = 0
+    image_success = 0
+
+    report(
+        f"Подготавливаем изображения: 0 из {len(image_jobs)}",
+        0.965
+    )
+
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        futures = {
+            pool.submit(download_image_file, item): item
+            for item in image_jobs
+        }
+
+        for future in as_completed(futures):
+            item = futures[future]
+
+            try:
+                if future.result():
+                    image_success += 1
+
+            except Exception as exc:
+                print(
+                    f"Ошибка изображения "
+                    f"{item.get('name')}: {exc}"
+                )
+
+            finally:
+                image_done += 1
+
+                report(
+                    f"Загружаем картинки: "
+                    f"{image_done} из {len(image_jobs)}",
+                    0.965 + 0.025 * (
+                        image_done / image_total
+                    )
+                )
+
+    # Если новая картинка не загрузилась,
+    # используем старую локальную, если она существует.
+    for item in result:
+        if item.get("image", "").startswith(
+            "/static/item_images/"
+        ):
+            continue
+
+        key = (
+            str(item.get("name", "")).casefold(),
+            str(item.get("category", "")).casefold()
+        )
+
+        old_image = old_images.get(key)
+
+        if old_image:
+            filename = old_image.rsplit("/", 1)[-1]
+            old_path = IMAGE_DIR / filename
+
+            if old_path.is_file():
+                item["image"] = old_image
+
+        if not item.get("image", "").startswith(
+            "/static/item_images/"
+        ):
+            item["image"] = ""
+
+    report(
+        f"Изображения обработаны: {image_success} загружено",
+        0.995
+    )
 
     return result, errors
 
 
-# --------------------------------------------------
-# FLASK SERVER + REAL LOADING PROGRESS
-# --------------------------------------------------
+# ==================================================
+# FLASK SERVER + LOADING PROGRESS
+# ==================================================
 
 app = Flask(__name__, static_folder="static")
 
@@ -1135,10 +1358,9 @@ refresh_state = {
 def update_progress(stage, fraction):
     with progress_lock:
         refresh_state["stage"] = str(stage)
-
         refresh_state["progress"] = max(
             0.0,
-            min(0.99, float(fraction))
+            min(0.999, float(fraction))
         )
 
 
@@ -1177,9 +1399,9 @@ def refresh_worker():
         refresh_lock.release()
 
 
-# --------------------------------------------------
+# ==================================================
 # ROUTES
-# --------------------------------------------------
+# ==================================================
 
 @app.get("/")
 def home():
@@ -1281,12 +1503,18 @@ def api_refresh():
     }), 202
 
 
-# --------------------------------------------------
-# START LOCAL SERVER
-# --------------------------------------------------
+# ==================================================
+# START SERVER
+# ==================================================
 
 if __name__ == "__main__":
+    IMAGE_DIR.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
     print("BF Values открыт на http://0.0.0.0:8000")
+    print("Локальные изображения:", IMAGE_DIR)
     print(
         "На телефоне открой IP-адрес этого ПК "
         "в той же Wi-Fi сети."
