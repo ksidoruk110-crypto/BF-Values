@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="ru">
 <head>
@@ -62,9 +61,16 @@ border:1px solid #2d3b57;border-radius:19px;
 padding:14px;min-width:0
 }
 .itemtop{display:flex;gap:12px;align-items:center}
+.picwrap{
+width:62px;height:62px;flex:none;position:relative;
+border-radius:15px;background:#111a2a;overflow:hidden
+}
 .pic{
-width:62px;height:62px;flex:none;border-radius:15px;
-background:#111a2a;object-fit:contain
+width:100%;height:100%;object-fit:contain;display:block
+}
+.picfallback{
+display:none;width:100%;height:100%;
+align-items:center;justify-content:center;font-size:29px
 }
 .name{font-weight:800;font-size:16px;overflow-wrap:anywhere}
 .rarity{color:var(--muted);font-size:12px}
@@ -82,9 +88,25 @@ border:1px solid var(--line);border-radius:12px;padding:10px
 }
 .pickrow button{padding:9px 12px}
 .tradeitem{
-display:flex;justify-content:space-between;padding:8px 0;
-border-bottom:1px solid var(--line);gap:8px
+display:flex;align-items:center;justify-content:space-between;
+padding:10px 0;border-bottom:1px solid var(--line);gap:9px;
+min-width:0
 }
+.tradeleft{display:flex;align-items:center;gap:9px;min-width:0}
+.tradepicwrap{
+width:43px;height:43px;flex:none;position:relative;
+border-radius:11px;background:#0f1727;overflow:hidden
+}
+.tradepic{width:100%;height:100%;object-fit:contain;display:block}
+.tradefallback{
+display:none;width:100%;height:100%;
+align-items:center;justify-content:center;font-size:21px
+}
+.tradetext{min-width:0}
+.tradename{font-size:13px;font-weight:750;overflow-wrap:anywhere}
+.tradecategory{font-size:11px;color:var(--muted)}
+.tradevalue{font-size:12px;color:#c7b1ff}
+.removebtn{padding:6px 11px;flex:none}
 .total{font-weight:850;margin-top:12px}
 .tips{
 margin-top:16px;background:#171f31;border:1px solid var(--line);
@@ -93,6 +115,10 @@ border-radius:18px;padding:15px;color:var(--muted)
 .status{color:var(--muted);font-size:13px}
 .mobilebar{display:none}
 .hidden{display:none!important}
+.resultgood{color:var(--green);font-weight:800}
+.resultbad{color:var(--red);font-weight:800}
+.resultneutral{color:#c7b1ff;font-weight:800}
+.resultdetails{font-size:13px;color:var(--muted);margin-top:7px}
 
 /* LOADING SCREEN */
 .loader{
@@ -167,7 +193,7 @@ font-size:12px;padding:8px 12px
 .mobilebar button.active{color:#c8aaff}
 .mainhead h2{font-size:20px}
 .btn{padding:10px 12px}
-.pic{width:54px;height:54px}
+.picwrap{width:54px;height:54px}
 .value{font-size:20px}
 }
 @media(max-width:430px){
@@ -183,7 +209,6 @@ font-size:12px;padding:8px 12px
 
 <body>
 
-<!-- LOADING OVERLAY -->
 <div class="loader" id="loader">
   <div class="loaderbox" id="loaderbox">
     <div class="loaderlogo">BF <span>VALUES</span></div>
@@ -279,7 +304,12 @@ font-size:12px;padding:8px 12px
 
 <script>
 const categories=['Все','Фрукты','Пермы','Скины','Мутации','Геймпассы'];
-let allItems=[],activeCategory='Все',give=[],get=[];
+
+let allItems=[];
+let activeCategory='Все';
+let give=[];
+let get=[];
+
 let tipTimer=null;
 let loadingTimer=null;
 let pollTimer=null;
@@ -342,7 +372,9 @@ const tips=[
 let tipPool=[];
 
 function nextTip(){
- if(!tipPool.length)tipPool=[...tips].sort(()=>Math.random()-.5);
+ if(!tipPool.length){
+  tipPool=[...tips].sort(()=>Math.random()-.5);
+ }
  const t=tipPool.pop();
  document.querySelector('#tip').textContent=t;
  const seconds=t.length<105?5:t.length<190?10:15;
@@ -350,139 +382,277 @@ function nextTip(){
  tipTimer=setTimeout(nextTip,seconds*1000);
 }
 
+/* ФОРМАТИРОВАНИЕ ЧИСЕЛ */
+
 function fmt(n){
  n=Number(n)||0;
- for(const [s,d] of [['T',1e12],['B',1e9],['M',1e6],['K',1e3]])
-  if(n>=d)return (n/d).toFixed(2).replace(/\.00$/,'').replace(/(\.\d)0$/,'$1')+s;
- return String(Math.round(n));
+ const abs=Math.abs(n);
+ const sign=n<0?'-':'';
+
+ for(const [suffix,divider] of [
+  ['T',1e12],
+  ['B',1e9],
+  ['M',1e6],
+  ['K',1e3]
+ ]){
+  if(abs>=divider){
+   let result=(abs/divider).toFixed(2);
+   result=result.replace(/\.00$/,'').replace(/(\.\d)0$/,'$1');
+   return sign+result+suffix;
+  }
+ }
+ return sign+String(Math.round(abs));
 }
 
-function val(x){return Number(x.numeric)||0}
+function val(x){
+ return Number(x?.numeric)||0;
+}
+
+function formatValue(x){
+ if(x&&x.numeric!==undefined&&x.numeric!==null&&x.numeric!==''){
+  return fmt(x.numeric);
+ }
+
+ const raw=String(x?.value??'—');
+ const numeric=Number(raw.replace(/,/g,''));
+
+ if(Number.isFinite(numeric)&&raw.trim()!==''){
+  return fmt(numeric);
+ }
+
+ return raw;
+}
+
+/* БЕЗОПАСНЫЙ ВЫВОД ТЕКСТА */
+
+function esc(s){
+ return String(s??'').replace(/[&<>"']/g,c=>({
+  '&':'&amp;',
+  '<':'&lt;',
+  '>':'&gt;',
+  '"':'&quot;',
+  "'":'&#39;'
+ }[c]));
+}
+
+/* КАРТИНКИ */
+
+function imageMarkup(url,name,small=false){
+ if(!url){
+  return `<div class="${small?'tradepicwrap':'picwrap'}">
+   <div class="${small?'tradefallback':'picfallback'}" style="display:flex">🍈</div>
+  </div>`;
+ }
+
+ const wrapper=small?'tradepicwrap':'picwrap';
+ const imageClass=small?'tradepic':'pic';
+ const fallbackClass=small?'tradefallback':'picfallback';
+
+ return `<div class="${wrapper}">
+  <img class="${imageClass}"
+   src="${esc(url)}"
+   alt="${esc(name||'Предмет')}"
+   loading="lazy"
+   referrerpolicy="no-referrer"
+   onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+  <div class="${fallbackClass}">🍈</div>
+ </div>`;
+}
+
+/* ФИЛЬТРЫ */
 
 function renderFilters(){
  document.querySelector('#filters').innerHTML=categories.map(c=>
- `<button class="filter ${c===activeCategory?'active':''}" data-cat="${c}">${c}</button>`
+  `<button class="filter ${c===activeCategory?'active':''}" data-cat="${esc(c)}">${esc(c)}</button>`
  ).join('');
- document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{
-  activeCategory=b.dataset.cat;renderFilters();renderCards();
+
+ document.querySelectorAll('[data-cat]').forEach(b=>{
+  b.onclick=()=>{
+   activeCategory=b.dataset.cat;
+   renderFilters();
+   renderCards();
+  };
  });
 }
 
+/* КАРТОЧКИ ПРЕДМЕТОВ */
+
 function renderCards(){
- let q=document.querySelector('#search').value.toLowerCase();
- let list=allItems.filter(x=>
+ const q=document.querySelector('#search').value.toLowerCase();
+
+ const list=allItems.filter(x=>
   (activeCategory==='Все'||x.category===activeCategory)&&
-  x.name.toLowerCase().includes(q)
+  String(x.name||'').toLowerCase().includes(q)
  ).sort((a,b)=>val(b)-val(a));
 
  document.querySelector('#cards').innerHTML=list.map(x=>
- `<article class="item">
-  <div class="itemtop">
-   ${x.image?`<img class="pic" src="${esc(x.image)}" loading="lazy" onerror="this.style.visibility='hidden'">`:'<div class="pic"></div>'}
-   <div>
-    <div class="name">${esc(x.name)}</div>
-    <div class="rarity">${esc(x.rarity||'Предмет')} · ${esc(x.category||'')}</div>
+  `<article class="item">
+   <div class="itemtop">
+    ${imageMarkup(x.image,x.name)}
+    <div>
+     <div class="name">${esc(x.name)}</div>
+     <div class="rarity">${esc(x.rarity||'Предмет')} · ${esc(x.category||'')}</div>
+    </div>
    </div>
-  </div>
-  <div class="value">${esc(x.value||'—')}</div>
-  <div class="meta">
-   <span class="chip">Demand ${esc(x.demand||'—')}/10</span>
-   <span class="chip">${esc(x.trend||'Unknown')}</span>
-  </div>
- </article>`
+   <div class="value">${esc(formatValue(x))}</div>
+   <div class="meta">
+    <span class="chip">Demand ${esc(x.demand||'—')}/10</span>
+    <span class="chip">${esc(x.trend||'Unknown')}</span>
+   </div>
+  </article>`
  ).join('')||'<div class="empty">Ничего не найдено</div>';
 
  fillSelects();
 }
 
-function esc(s){
- return String(s??'').replace(/[&<>"']/g,c=>({
- '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
- }[c]));
-}
+/* СПИСКИ ПРЕДМЕТОВ ДЛЯ ТРЕЙДА */
 
 function fillSelects(){
+ const sorted=allItems.map((item,index)=>({item,index}))
+  .sort((a,b)=>val(b.item)-val(a.item));
+
  for(const id of ['giveSelect','getSelect']){
-  let el=document.getElementById(id),old=el.value;
-  el.innerHTML=allItems.slice().sort((a,b)=>val(b)-val(a)).map((x,i)=>
-   `<option value="${i}">${esc(x.name)} · ${esc(x.value)}</option>`
+  const el=document.getElementById(id);
+  const old=el.value;
+
+  el.innerHTML=sorted.map(({item,index})=>
+   `<option value="${index}">${esc(item.name)} · ${esc(formatValue(item))}</option>`
   ).join('');
-  if(old)el.value=old;
+
+  if(old&&allItems[Number(old)]){
+   el.value=old;
+  }
  }
 }
+
+/* ДОБАВЛЕНИЕ ПРЕДМЕТОВ */
+
+document.querySelector('#addGive').onclick=()=>{
+ const index=Number(document.querySelector('#giveSelect').value);
+ const item=allItems[index];
+
+ if(item){
+  give.push(item);
+  tradeRender();
+ }
+};
+
+document.querySelector('#addGet').onclick=()=>{
+ const index=Number(document.querySelector('#getSelect').value);
+ const item=allItems[index];
+
+ if(item){
+  get.push(item);
+  tradeRender();
+ }
+};
+
+document.querySelector('#clear').onclick=()=>{
+ give=[];
+ get=[];
+ tradeRender();
+};
+
+/* ОТОБРАЖЕНИЕ ТРЕЙДОВ */
 
 function tradeRender(){
  for(const [side,arr] of [['give',give],['get',get]]){
   document.querySelector('#'+side+'List').innerHTML=arr.map((x,i)=>
    `<div class="tradeitem">
-    <span>${esc(x.name)} <small>(${esc(x.value)})</small></span>
-    <button class="btn" data-remove="${side}:${i}">×</button>
+    <div class="tradeleft">
+     ${imageMarkup(x.image,x.name,true)}
+     <div class="tradetext">
+      <div class="tradename">${esc(x.name)}</div>
+      <div class="tradecategory">${esc(x.category||'Предмет')}</div>
+      <div class="tradevalue">${esc(formatValue(x))}</div>
+     </div>
+    </div>
+    <button class="btn removebtn" data-remove="${side}:${i}">×</button>
    </div>`
   ).join('')||'<div class="sub">Пока пусто</div>';
 
+  const total=arr.reduce((s,x)=>s+val(x),0);
+
   document.querySelector('#'+side+'Total').textContent=
-   'Итого: '+fmt(arr.reduce((s,x)=>s+val(x),0));
+   'Итого: '+fmt(total);
  }
 
- let a=give.reduce((s,x)=>s+val(x),0);
- let b=get.reduce((s,x)=>s+val(x),0);
- let diff=b-a;
+ const a=give.reduce((s,x)=>s+val(x),0);
+ const b=get.reduce((s,x)=>s+val(x),0);
+ const diff=b-a;
 
- document.querySelector('#tradeResult').textContent=
- (!give.length||!get.length)?
- 'Добавь предметы с обеих сторон, чтобы сравнить стоимость.':
- `Разница: ${diff>=0?'+':''}${fmt(diff)} · ${
- Math.abs(diff)<a*.05?'Примерно равный обмен':
- diff>0?'Ты получаешь больше по стоимости':'Ты отдаёшь больше по стоимости'}`;
+ const result=document.querySelector('#tradeResult');
 
- document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{
-  let [s,i]=b.dataset.remove.split(':');
-  (s==='give'?give:get).splice(+i,1);
-  tradeRender();
+ if(!give.length||!get.length){
+  result.innerHTML='Добавь предметы с обеих сторон, чтобы сравнить стоимость.';
+ }else{
+  let label='';
+  let css='resultneutral';
+
+  if(Math.abs(diff)<Math.max(a,b)*0.05){
+   label='РАВНОЦЕННЫЙ ОБМЕН';
+  }else if(diff>0){
+   label='ТЫ ПОЛУЧАЕШЬ БОЛЬШЕ';
+   css='resultgood';
+  }else{
+   label='ТЫ ОТДАЁШЬ БОЛЬШЕ';
+   css='resultbad';
+  }
+
+  result.innerHTML=`
+   <div class="${css}">${label}</div>
+   <div class="resultdetails">
+    Ты отдаёшь: ${fmt(a)}<br>
+    Ты получаешь: ${fmt(b)}<br>
+    Разница: ${diff>=0?'+':''}${fmt(diff)}
+   </div>
+   <div class="resultdetails">
+    Оценка основана на Value. Учитывай также Demand и реальные предложения игроков.
+   </div>
+  `;
+ }
+
+ document.querySelectorAll('[data-remove]').forEach(button=>{
+  button.onclick=()=>{
+   const [side,index]=button.dataset.remove.split(':');
+   (side==='give'?give:get).splice(Number(index),1);
+   tradeRender();
+  };
  });
 }
 
-document.querySelector('#addGive').onclick=()=>{
- let x=allItems[+document.querySelector('#giveSelect').value];
- if(x)give.push(x);
- tradeRender();
-};
-
-document.querySelector('#addGet').onclick=()=>{
- let x=allItems[+document.querySelector('#getSelect').value];
- if(x)get.push(x);
- tradeRender();
-};
-
-document.querySelector('#clear').onclick=()=>{
- give=[];get=[];tradeRender();
-};
+/* ПЕРЕКЛЮЧЕНИЕ РАЗДЕЛОВ */
 
 function view(v){
  document.querySelector('#valuesView').classList.toggle('hidden',v!=='values');
  document.querySelector('#tradesView').classList.toggle('hidden',v!=='trades');
- document.querySelectorAll('[data-view]').forEach(b=>
-  b.classList.toggle('active',b.dataset.view===v)
- );
+
+ document.querySelectorAll('[data-view]').forEach(b=>{
+  b.classList.toggle('active',b.dataset.view===v);
+ });
 }
 
-document.querySelectorAll('[data-view]').forEach(b=>
- b.onclick=()=>view(b.dataset.view)
-);
+document.querySelectorAll('[data-view]').forEach(b=>{
+ b.onclick=()=>view(b.dataset.view);
+});
 
 document.querySelector('#search').oninput=renderCards;
 
-/* LOADING SCREEN FUNCTIONS */
+/* ЭКРАН ЗАГРУЗКИ */
 
 function showLoader(stage='Подключаемся к серверу...'){
  loadingActive=true;
  loadingStarted=Date.now();
+
  document.querySelector('#loader').classList.remove('hide','retry');
  document.querySelector('#loadererror').textContent='';
  document.querySelector('#loadingnote').textContent=
   'Получаем данные. Пожалуйста, подожди.';
+
  setProgress(0,stage);
+
  clearInterval(loadingTimer);
+
  loadingTimer=setInterval(()=>{
   document.querySelector('#loadseconds').textContent=
    ((Date.now()-loadingStarted)/1000).toFixed(1)+' сек';
@@ -491,25 +661,36 @@ function showLoader(stage='Подключаемся к серверу...'){
 
 function setProgress(percent,stage){
  percent=Math.max(0,Math.min(100,Number(percent)||0));
+
  document.querySelector('#progressfill').style.width=percent+'%';
  document.querySelector('#loadpercent').textContent=Math.round(percent)+'%';
- if(stage)document.querySelector('#loadstage').textContent=stage;
+
+ if(stage){
+  document.querySelector('#loadstage').textContent=stage;
+ }
 }
 
 function hideLoader(){
  loadingActive=false;
+
  clearInterval(loadingTimer);
  clearInterval(pollTimer);
+
  setProgress(100,'Загрузка завершена!');
+
  document.querySelector('#loadingnote').textContent='Предметы готовы!';
+
  setTimeout(()=>{
   document.querySelector('#loader').classList.add('hide');
  },500);
 }
 
 function loaderError(message){
+ loadingActive=false;
+
  clearInterval(loadingTimer);
  clearInterval(pollTimer);
+
  document.querySelector('#loaderbox').classList.add('retry');
  document.querySelector('#loadstage').textContent='Не удалось загрузить данные';
  document.querySelector('#loadererror').textContent=message;
@@ -517,11 +698,15 @@ function loaderError(message){
   'Проверь соединение и попробуй обновить страницу.';
 }
 
-/* BACKEND PROGRESS */
+/* ПОЛУЧЕНИЕ ПРОГРЕССА С СЕРВЕРА */
 
 async function getProgress(){
  const r=await fetch('/api/progress',{cache:'no-store'});
- if(!r.ok)throw Error('Не удалось получить прогресс');
+
+ if(!r.ok){
+  throw Error('Не удалось получить прогресс');
+ }
+
  return await r.json();
 }
 
@@ -532,7 +717,11 @@ async function pollProgress(){
   try{
    const p=await getProgress();
 
-   setProgress((p.progress||0)*100,p.stage||'Загружаем данные...');
+   setProgress(
+    (p.progress||0)*100,
+    p.stage||'Загружаем данные...'
+   );
+
    document.querySelector('#loadseconds').textContent=
     Number(p.elapsed||0).toFixed(1)+' сек';
 
@@ -546,21 +735,27 @@ async function pollProgress(){
     }
 
     await loadItemsAfterRefresh();
-    return;
    }
   }catch(e){
-   // Если сервер временно не ответил, следующая проверка повторится.
+   // Следующая проверка повторится автоматически.
   }
  },700);
 }
 
+/* ЗАГРУЗКА ОБНОВЛЁННЫХ ПРЕДМЕТОВ */
+
 async function loadItemsAfterRefresh(){
  try{
   const r=await fetch('/api/items',{cache:'no-store'});
-  if(!r.ok)throw Error('Не удалось получить предметы');
+
+  if(!r.ok){
+   throw Error('Не удалось получить предметы');
+  }
+
   const d=await r.json();
 
   allItems=d.items||[];
+
   renderFilters();
   renderCards();
   tradeRender();
@@ -569,53 +764,68 @@ async function loadItemsAfterRefresh(){
    `Обновлено · ${allItems.length} предметов`;
 
   const p=await getProgress();
-  if(p.errors?.length)console.warn('Ошибки предметов:',p.errors);
+
+  if(p.errors?.length){
+   console.warn('Ошибки предметов:',p.errors);
+  }
 
   hideLoader();
+
  }catch(e){
   loaderError(e.message);
  }
 }
 
+/* ОБНОВЛЕНИЕ ЦЕН */
+
 async function startRefresh(){
  if(loadingActive)return;
 
  showLoader('Подключаемся к Blox Fruits Values...');
- document.querySelector('#refresh').disabled=true;
- document.querySelector('#refresh').textContent='Обновляю…';
+
+ const refreshButton=document.querySelector('#refresh');
+
+ refreshButton.disabled=true;
+ refreshButton.textContent='Обновляю…';
+
  document.querySelector('#status').textContent='Обновление данных...';
 
  try{
   const r=await fetch('/api/refresh',{method:'POST'});
   const d=await r.json();
 
-  // Если обновление уже запущено, просто подключаемся к его прогрессу.
   if(!r.ok&&r.status!==409){
    throw Error(d.message||'Ошибка запуска обновления');
   }
 
   pollProgress();
+
  }catch(e){
   loaderError(e.message);
   document.querySelector('#status').textContent='Не удалось обновить';
+
  }finally{
-  document.querySelector('#refresh').disabled=false;
-  document.querySelector('#refresh').textContent='↻ Обновить цены';
+  refreshButton.disabled=false;
+  refreshButton.textContent='↻ Обновить цены';
  }
 }
 
 document.querySelector('#refresh').onclick=startRefresh;
 
-/* INITIAL LOAD */
+/* ПЕРВОНАЧАЛЬНАЯ ЗАГРУЗКА */
 
 async function load(){
  showLoader('Подключаемся к серверу...');
 
  try{
   const r=await fetch('/api/items',{cache:'no-store'});
-  if(!r.ok)throw Error('Сервер не ответил');
+
+  if(!r.ok){
+   throw Error('Сервер не ответил');
+  }
 
   const d=await r.json();
+
   allItems=d.items||[];
 
   renderFilters();
@@ -623,20 +833,24 @@ async function load(){
   tradeRender();
 
   document.querySelector('#status').textContent=
-   allItems.length?`Кэш · ${allItems.length} предметов`:'Подготавливаем данные...';
+   allItems.length
+    ?`Кэш · ${allItems.length} предметов`
+    :'Подготавливаем данные...';
 
   if(allItems.length){
    hideLoader();
   }else{
-   // Если кэша ещё нет, запускаем первое получение данных.
    loadingActive=false;
    await startRefresh();
   }
+
  }catch(e){
   loaderError('Нет связи с сервером. Попробуй обновить страницу.');
   document.querySelector('#status').textContent='Нет связи с сервером';
  }
 }
+
+/* ЗАПУСК */
 
 load();
 nextTip();
